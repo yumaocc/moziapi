@@ -202,8 +202,12 @@ func (s *FrontendServer) serveCachedIndexHTML(c *gin.Context, cached *CachedHTML
 
 	// Conditional responses are useful for successful SPA documents. Keep 404
 	// responses explicit so crawlers never receive a 304 for an unknown URL.
-	if meta.Status == http.StatusOK && c.GetHeader("If-None-Match") == etag {
+	// Each request's CSP nonce changes the HTML body. Reusing a cached response
+	// would leave its script nonce out of sync with the current CSP header.
+	if nonce == "" && meta.Status == http.StatusOK && c.GetHeader("If-None-Match") == etag {
 		c.Header("ETag", etag)
+		c.Header("Vary", "X-Forwarded-Proto")
+		applyHTMLNoCacheHeaders(c.Writer.Header())
 		c.Status(http.StatusNotModified)
 		c.Abort()
 		return
@@ -226,7 +230,7 @@ func (s *FrontendServer) writeIndexHTMLResponse(c *gin.Context, content []byte, 
 	if etag != "" {
 		c.Header("ETag", etag)
 	}
-	c.Header("Cache-Control", "no-cache")
+	applyHTMLNoCacheHeaders(c.Writer.Header())
 	c.Header("Vary", "X-Forwarded-Proto")
 	if !meta.Indexable {
 		c.Header("X-Robots-Tag", noindexRobotsContent)
