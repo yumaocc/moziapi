@@ -3,7 +3,7 @@
     <header class="docs-header">
       <div class="shell nav-shell">
         <RouterLink to="/" class="brand" aria-label="返回首页">
-          <img :src="siteLogo || '/mark.png'" alt="" class="brand-logo" />
+          <img :src="siteLogo || '/mark.png?v=mozi-brand-mint-20261125'" alt="" class="brand-logo" />
           <span>{{ siteName }}</span>
         </RouterLink>
         <nav aria-label="文档导航">
