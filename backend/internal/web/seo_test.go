@@ -121,6 +121,16 @@ func TestRenderRouteSEO(t *testing.T) {
 	assert.Contains(t, result, `"name":"A\u0026B $API"`)
 	assert.Contains(t, result, `"inLanguage":"zh-CN"`)
 	assert.Equal(t, 1, strings.Count(result, `name="description"`))
+	assert.Contains(t, result, `<h1>A&amp;B $API 中转站</h1>`)
+	assert.Contains(t, result, `<a href="/docs">接入文档</a>`)
+	assert.NotContains(t, result, `<a href="/model-plaza">`)
+
+	docs := string(renderRouteSEO(baseHTML, routeSEOForPath("/docs", settings), settings, "https://example.com", "nonce-123"))
+	assert.Contains(t, docs, `<h1>GPT 与 OpenAI API 中文接入文档 - A&amp;B $API</h1>`)
+
+	private := string(renderRouteSEO(baseHTML, routeSEOForPath("/login", settings), settings, "https://example.com", "nonce-123"))
+	assert.Contains(t, private, `<div id="app"></div>`)
+	assert.NotContains(t, private, `<main><h1>`)
 }
 
 func TestPublicRequestBaseURL(t *testing.T) {

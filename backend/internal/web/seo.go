@@ -50,6 +50,7 @@ var (
 	canonicalLinkPattern = regexp.MustCompile(`(?is)<link\s+[^>]*rel=["']canonical["'][^>]*>`)
 	seoJSONLDPattern     = regexp.MustCompile(`(?is)<script\s+[^>]*data-seo-jsonld(?:=["'][^"']*["'])?[^>]*>.*?</script>`)
 	headClosePattern     = regexp.MustCompile(`(?i)</head>`)
+	emptyAppPattern      = regexp.MustCompile(`(?i)<div\s+id=["']app["']\s*></div>`)
 )
 
 type siteSEOSettings struct {
@@ -342,8 +343,35 @@ func renderRouteSEO(html []byte, meta routeSEO, settings siteSEOSettings, baseUR
 	if meta.Indexable && meta.CanonicalPath == "/" {
 		html = injectWebSiteStructuredData(html, settings, canonicalURL, imageURL, nonce)
 	}
+	if meta.Indexable {
+		html = injectPublicPageFallback(html, meta, settings)
+	}
 
 	return html
+}
+
+// Vue replaces the contents of #app when it mounts. This gives crawlers that do
+// not execute JavaScript a real heading, summary, and links for public pages.
+func injectPublicPageFallback(html []byte, meta routeSEO, settings siteSEOSettings) []byte {
+	if !emptyAppPattern.Match(html) {
+		return html
+	}
+
+	heading := meta.Title
+	if meta.CanonicalPath == "/" {
+		heading = settings.SiteName + " 中转站"
+	}
+	var fallback strings.Builder
+	fallback.WriteString(`<div id="app"><main><h1>`)
+	fallback.WriteString(htmlpkg.EscapeString(heading))
+	fallback.WriteString(`</h1><p>`)
+	fallback.WriteString(htmlpkg.EscapeString(meta.Description))
+	fallback.WriteString(`</p><nav aria-label="网站导航"><a href="/">首页</a> <a href="/docs">接入文档</a>`)
+	if settings.ModelPlazaEnabled && !settings.ModelPlazaRequireAuth {
+		fallback.WriteString(` <a href="/model-plaza">模型广场</a>`)
+	}
+	fallback.WriteString(`</nav></main></div>`)
+	return emptyAppPattern.ReplaceAllFunc(html, func([]byte) []byte { return []byte(fallback.String()) })
 }
 
 func replaceTitle(html []byte, title string) []byte {
